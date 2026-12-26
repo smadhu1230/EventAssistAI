@@ -1,0 +1,61 @@
+EventAssist AI - Phase 4: correction and response history
+========================================================
+Prerequisite: previous login, FAQ management and automatic replies updates.
+Back up your project and database. Stop Java and Vite (Ctrl+C).
+
+1. In Workbench as root/admin, execute add_response_history.sql ONCE.
+   It adds response_version and creates response_history. Existing published
+   responses become version 1, with the original timestamp if available.
+   Previous manual author names are unknown, so they are not invented.
+   Do not rerun earlier migrations or delete existing data.
+2. Copy QueryDAO.java, WebServer.java and ResponseHistoryDAO.java into the
+   main EventAssistAI folder. Merge the web-frontend folder into the existing
+   frontend (replace matching files; do not delete other files).
+   Keep the AutoFAQMatcher.java, EventFAQDAO.java and all other existing files.
+3. In EventAssistAI PowerShell:
+   $env:EVENTASSIST_DB_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Enter database password" -AsSecureString)).Password
+   javac -cp ".;lib/*" *.java
+   java -cp ".;lib/*" WebServer
+4. In another PowerShell terminal in EventAssistAI:
+   cd web-frontend
+   npm run typecheck
+   npm run build
+   npm run dev
+   Open http://127.0.0.1:5173/ and sign in as admin.
+
+TESTS
+-----
+- Open All Queries, click the eye/view icon on the previously automatic
+  certificate query. Response history should show Version 1, Automatic FAQ,
+  previous FAQ ID, action Imported (it existed before this update).
+- Click Edit published reply. Make a meaningful demo correction and publish.
+  The current reply is now Manual, version 2. The old automatic reply stays
+  in history. The query's Pending/Resolved status is not changed.
+- Sign in as the same participant: My Queries displays the corrected reply,
+  labeled Updated organizer response. Participant history is not exposed.
+- Create a NEW participant query matching one approved, automation-enabled
+  FAQ. History should show v1, Published, Automatic FAQ, author System.
+- Submit an unmatched query, manually review if necessary and publish a
+  manual reply. History should show v1 Published and the admin name.
+- Publish a correction: v2 Edited should appear with admin name and time.
+- Resolve a replied query; edits on resolved queries remain allowed for
+  factual corrections but do not reopen them.
+- In SQL:
+  SELECT query_id, version_number, response_source, response_text,
+         author_user_id, action_type, published_at
+  FROM eventassist_db.response_history
+  ORDER BY query_id DESC, version_number DESC;
+- As a participant, open /api/queries/<own_id>/history via the Vite URL;
+  expected 403. The edit API is also admin-only.
+- If two admins try editing the same version, the second attempt should
+  receive a conflict instead of overwriting the newer version.
+
+Email has NOT been added yet. The history schema will support a new email
+notification for each published version in the next phase. Past replies
+will not be emailed automatically when that feature is enabled.
+This is a local demo audit trail, not an immutable database security audit.
+
+Tests run here: Java compilation with mocked project dependencies, 12 FAQ
+matcher cases, HTTP role permissions, 4 mocked transaction tests (publish,
+edit, stale-version conflict, history failure rollback). Real MySQL
+migration, frontend build and full browser workflow not run here.

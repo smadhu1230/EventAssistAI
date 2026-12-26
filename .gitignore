@@ -1,0 +1,58 @@
+# Java build output and local dependencies
+*.class
+*.jar
+*.war
+*.log
+build/
+out/
+target/
+lib/
+
+# Node / Vite
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*credentials*.json
+*secrets*.json
+secrets/
+local.properties
+config.local.properties
+*.local
+
+# Raw database scripts, exports, backups and real participant records
+# The clean schema under database/schema.sql is intentionally tracked.
+*.sql
+!database/schema.sql
+*.dump
+*.bak
+*.zip
+*.csv
+!dataset/train.csv
+!dataset/validation.csv
+!dataset/test.csv
+*.csv.bak
+exports/
+backups/
+private/
+logs/
+screenshots/
+dataset/feedback.csv
+dataset/real*
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

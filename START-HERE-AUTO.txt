@@ -1,0 +1,72 @@
+EventAssist AI - Phase 3: automatic FAQ replies
+================================================
+Prerequisite: install and test role login and FAQ management first.
+Make a backup of your existing project and database.
+
+1. Stop Java and Vite servers (Ctrl+C in each terminal).
+2. Run add_automatic_replies.sql ONCE in MySQL Workbench as root/admin.
+   It adds the automation setting and response metadata. Existing FAQs
+   stay manual-only; existing replies are preserved and labeled Manual.
+3. Copy the four Java files into the main EventAssistAI directory.
+   Replace matching files. Merge web-frontend with the existing frontend
+   directory, replacing matching files only. Do not delete other files.
+   The optional tests folder can be copied to EventAssistAI/tests.
+4. Open PowerShell inside EventAssistAI:
+   $env:EVENTASSIST_DB_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Enter database password" -AsSecureString)).Password
+   javac -cp ".;lib/*" *.java
+   java -cp ".;lib/*" WebServer
+5. In a second PowerShell inside EventAssistAI:
+   cd web-frontend
+   npm run typecheck
+   npm run build
+   npm run dev
+   Open http://127.0.0.1:5173/; sign in again as admin.
+
+TESTING
+-------
+A. In FAQ Management, edit your existing IEEE Conference Certificate FAQ.
+   Use the same event name and exact question as in that FAQ. Verify the
+   answer is safe, public event information, not private or user-specific.
+   Keep Approved checked, tick Enable automatic reply, and save.
+B. Sign in with a participant test account and submit the exact FAQ question.
+   My Queries should show Automatic FAQ response straight away if the
+   existing classifier accepts the Certificate prediction (>= 50%).
+   If it remains manual, look at the prediction/category in All Queries.
+   A useful alternate FAQ question is "When can I download my certificate?"
+   (previously classified confidently). Approve and enable that exact FAQ
+   first, then submit that question. Do not lower confidence to force a reply.
+C. As a participant, test a different question, a different event and a FAQ
+   only approved for manual use: none should receive an automatic response.
+   Try a low-confidence or unclassified query: it requires human review.
+D. Add two approved FAQs with the same event and question; verify that a
+   new matching submission gets no automatic reply (ambiguity).
+   Disable approval on the duplicate to restore normal operation.
+E. As admin, inspect All Queries -> details. The reply source and FAQ ID
+   should be visible. The query remains Pending until the admin resolves it.
+   For unmatched queries, use the existing manual reply flow. Published
+   automatic replies cannot be overwritten in this phase.
+F. In MySQL:
+   SELECT query_id, event_name, description, category, confidence_score,
+          organizer_response, response_source, response_faq_id, status
+   FROM eventassist_db.queries ORDER BY query_id DESC;
+G. Optional local unit tests (run in EventAssistAI, after copying tests):
+   javac -cp "." AutoFAQMatcher.java tests/AutoFAQMatcherTest.java
+   java -cp ".;tests" AutoFAQMatcherTest
+   Expected: 12 automatic FAQ matcher tests passed.
+
+Design:
+- The existing Naive Bayes confidence gate remains unchanged (50%).
+- Automated replies require a participant-owned newly submitted query, an
+  accepted class, one unique approved FAQ, matching event/category/question,
+  and explicit automation permission. Normalization ignores casing,
+  surrounding/repeated whitespace and trailing question marks.
+- No fuzzy matching, no LLM, no personalized answers. Ambiguous matches fail
+  closed. Existing published responses are copied text, unaffected by later
+  changes to FAQ entries. Changing FAQ content resets approval in the UI.
+- Automatic and manual reply sources are distinct; the FAQ ID is stored for
+  automatic replies. Query + automatic answer insert together in MySQL.
+- No email delivery yet; no full response history or reply editing yet.
+  This is a local demonstration, not a production service.
+- Java compilation, 12 matcher tests, and HTTP role checks (mock JDBC)
+  passed in the assistant environment. Real MySQL integration and frontend
+  typecheck/build have not been run here; test using the commands above.

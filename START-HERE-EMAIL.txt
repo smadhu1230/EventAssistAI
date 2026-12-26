@@ -1,0 +1,106 @@
+EventAssist AI - Phase 5: Email notifications
+=============================================
+Prerequisites: working login, approved FAQs, automatic replies, response
+history. Local demo only. Make a backup and stop Java + Vite (Ctrl+C).
+
+1. Run add_email_notifications.sql in MySQL Workbench as root/admin.
+   It creates email_notifications. No existing responses are emailed.
+2. Copy EmailService.java, EmailWorker.java, EmailNotificationDAO.java,
+   ResponseHistoryDAO.java, WebServer.java and install-mail-libraries.ps1
+   into your main EventAssistAI folder. Merge the provided web-frontend
+   folder into your existing frontend. Replace matching files only.
+   Keep all other files including QueryDAO and AutoFAQMatcher.
+3. In the main EventAssistAI PowerShell terminal:
+   .\install-mail-libraries.ps1
+   This downloads Jakarta Mail (Angus bundled implementation) and Activation
+   dependencies from Maven Central into lib. Keep your MySQL jar. Do not
+   keep multiple versions of the new mail/activation libraries.
+   If Windows blocks the script, open it and inspect the commands; paste the
+   download commands into PowerShell or ask for help. Do not disable system
+   execution policy permanently.
+
+4. Configure your sending Gmail account:
+   https://myaccount.google.com/security
+   Enable 2-Step Verification. If your account allows app passwords, use
+   https://myaccount.google.com/apppasswords
+   Create a dedicated app password named EventAssistAI. Do NOT use your
+   ordinary Gmail password. If app passwords are not offered, stop and
+   check your account settings; don't weaken security controls.
+   Only you should see this password. Never share it in chat, commit it,
+   place it in Java code, or copy it into a public .env file.
+
+5. In the main EventAssistAI PowerShell terminal:
+   $env:EVENTASSIST_DB_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Enter database password" -AsSecureString)).Password
+   $env:EVENTASSIST_SMTP_EMAIL = Read-Host "Sender Gmail address"
+   $env:EVENTASSIST_SMTP_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Gmail app password" -AsSecureString)).Password
+   $env:EVENTASSIST_MAIL_ALLOWED_RECIPIENTS = Read-Host "Your participant test email"
+   javac -cp ".;lib/*" *.java
+   java -cp ".;lib/*" WebServer
+
+   The sender may differ from the participant email. For the test recipient,
+   enter an actual mailbox you own and that is used by your participant
+   account. Do not put another person's address in the allowlist without
+   consent. A second owned address is useful if your sender is already
+   registered as admin. More approved test addresses can be separated with
+   commas. No recipient matching the allowlist = Skipped, not Sent.
+   Expected log includes Email worker started and SMTP config enabled.
+   Environment variables last for this terminal and its child server only.
+   Closing it or restarting VS Code may require entering them again.
+
+6. In a second terminal inside the main EventAssistAI folder:
+   cd web-frontend
+   npm run typecheck
+   npm run build
+   npm run dev
+   Open http://127.0.0.1:5173/
+
+TEST
+----
+A. Sign in as the participant whose real email is allowlisted. Submit a new
+   exact matching, approved, auto-enabled FAQ (avoid duplicate approvals).
+   My Queries displays the reply immediately. Check your test Gmail inbox
+   and Spam after a short delay. Sign in as admin, open All Queries -> query
+   details -> Response History -> Refresh email status.
+B. Submit an unmatched query with the test participant. As admin, finish
+   category review if required and publish a manual reply. Verify mail.
+C. Edit the reply and publish a correction. Verify a separate notification
+   and new response version. Older versions remain in the response history.
+D. A test account with an unallowlisted address should have Skipped status;
+   reply still appears in participant portal. Do not use someone else's
+   address. Verify the retry endpoint is blocked for participant users.
+E. If SMTP authentication or connection fails, admin can fix configuration,
+   restart server and retry Failed/Skipped notifications, up to 3 attempts.
+   Sent notifications cannot be retried. Unknown means results uncertain:
+   check Gmail Sent; no automatic retry prevents double sending.
+F. SQL:
+   SELECT h.query_id,h.version_number,h.response_source,n.status,
+          n.attempt_count,n.sent_at,n.last_error
+   FROM eventassist_db.email_notifications n
+   JOIN eventassist_db.response_history h ON h.history_id=n.history_id
+   ORDER BY n.notification_id DESC;
+
+Notes:
+- Sends a minimal email notification (query number and response version).
+  The actual answer remains in the authenticated participant portal because
+  account email ownership is not yet verified. For public deployment,
+  implement email verification, consent, a production mail provider / OAuth,
+  HTTPS, rate limits, monitoring and abuse prevention.
+- The SMTP server's accepted status does not guarantee inbox delivery.
+- A durable DB queue is written transactionally with the response version.
+  If SMTP fails the saved response stays in the database. If DB enqueue fails,
+  both response and its history roll back, preventing a partially saved version.
+- The worker is designed for a single local server. On restart interrupted
+  "Sending" jobs become "Unknown" to prevent duplicate emails. If the DB is
+  temporarily unavailable after transmission, the job can remain Sending
+  until restart. Historical responses are not automatically backfilled.
+- Only the admin can view history email status and retry. No email credentials
+  go to React. No actual SMTP test or inbox verification done by assistant.
+- Java compiled with mock Jakarta Mail/JDBC dependencies; five mock SMTP
+  scenarios and HTTP access checks passed. Real dependency download, MySQL
+  and Gmail integration and React build need your local testing.
+
+Official references:
+https://support.google.com/accounts/answer/185833
+https://developers.google.com/workspace/gmail/imap/imap-smtp
+https://eclipse-ee4j.github.io/angus-mail/
+https://central.sonatype.com/artifact/org.eclipse.angus/jakarta.mail/2.0.5

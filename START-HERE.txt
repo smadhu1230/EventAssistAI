@@ -1,0 +1,52 @@
+EventAssist AI — local web integration
+====================================
+This is a patch for your existing EventAssistAI folder, not a new project.
+Do not delete or replace the existing Java source files, dataset, or MySQL tables.
+Stop the Vite terminal with Ctrl+C. Back up your existing project first.
+
+1. Extract this ZIP. Copy WebServer.java and JsonUtil.java to EventAssistAI.
+2. Copy the included web-frontend folder into EventAssistAI; merge folders
+   and replace the matching frontend files only. Do not overwrite package.json
+   or package-lock.json. The original Bolt UI is retained.
+3. Open a terminal at EventAssistAI (not web-frontend).
+   Set the database password for this PowerShell session:
+   $env:EVENTASSIST_DB_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Enter database password" -AsSecureString)).Password
+   Enter the eventassist_app password. Never share or commit it.
+4. Compile:
+   javac -cp ".;lib/*" *.java
+   Run:
+   java -cp ".;lib/*" WebServer
+   Keep this terminal open.
+5. In Chrome, open http://127.0.0.1:8080/api/health
+   Expected: {"status":"ok"}
+6. In a second VS Code terminal, starting from EventAssistAI:
+   cd web-frontend
+   npm run dev
+   Open the printed local URL, usually http://127.0.0.1:5173/
+7. Confirm the green Live backend data badge and real MySQL query records.
+   Submit a synthetic query, review an ambiguous query, resolve it, and check
+   dashboard counts and MySQL. No real participant data is required for testing.
+
+Implementation notes:
+- Java HttpServer listens only on 127.0.0.1. No Spring Boot or extra JAR.
+- The API uses the existing classifier and QueryDAO for database writes.
+  It reads the database timestamps directly with JDBC because the provided
+  QueryDAO's Query constructor does not include them.
+- The code assumes Query.getQueryId() exists, as in the earlier Java design.
+- Confidence scores are converted to percentages. Review labels are mapped.
+  Old resolved queries marked Needs Review are excluded from the active queue.
+- JsonUtil is deliberately limited to flat string-only incoming JSON objects
+  and map/list responses. This is enough for the supplied Bolt API service.
+- Review and resolve are unauthenticated local-only operations. Do not expose
+  the dev server or the API publicly. Production requires authentication,
+  authorization, privacy safeguards, deployment configuration and testing.
+- Tests performed: Java compilation against interface stubs, JSON round-trip
+  plus invalid-input checks, and dashboard/analytics statistics with fixture
+  rows. The real MySQL connection, existing complete Java project and React
+  production build must still be verified on your computer.
+
+Troubleshooting:
+If compilation fails on getQueryId(), send your Query.java (no passwords).
+If the health page fails, send the Java terminal error.
+If the health page works but the frontend still shows Demo Data, restart Vite,
+refresh the browser and send the frontend terminal output.

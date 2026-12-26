@@ -1,0 +1,57 @@
+EventAssist AI — participant contact update
+===========================================
+Use this patch only after installing the previous Java web integration, as you
+have already done. Keep both your original project and its database backed up.
+Do not replace the project, drop any table, or delete existing queries.
+
+1. Press Ctrl+C in BOTH running terminals (Java server and Vite).
+2. Open MySQL Workbench using the administrator connection (root).
+   Open add_contact_fields.sql as a new SQL script. Execute the entire script.
+   This creates two nullable columns if missing. Existing records retain their
+   previous contact data or NULL. The exact old certificate response template
+   is updated; other stored historic responses are left unchanged.
+3. Copy QueryDAO.java, FAQService.java and WebServer.java to the main
+   EventAssistAI folder. Replace the existing copies. Merge the included
+   web-frontend folder into EventAssistAI/web-frontend, replacing matching
+   files only. Don't copy a nested web-frontend folder into itself.
+   Keep JsonUtil.java, Query.java, your data files, and all other code.
+4. In a PowerShell terminal located in the main EventAssistAI folder:
+   $env:EVENTASSIST_DB_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Enter database password" -AsSecureString)).Password
+   javac -cp ".;lib/*" *.java
+   java -cp ".;lib/*" WebServer
+   Keep the terminal running.
+5. In a second terminal from EventAssistAI:
+   cd web-frontend
+   npm run typecheck
+   npm run build
+   npm run dev
+   Open the printed local address.
+6. Test Submit Query using a fictional participant and contact:
+   Name: Test Participant
+   Email: participant@example.com
+   Event: IEEE Conference
+   Registration ID: IEEE2026-TEST-01
+   Description: When can I download my certificate?
+   Check the result and new Query ID. Open All Queries > View details (eye).
+   Verify contact fields and try searching by the test registration ID.
+7. In Workbench:
+   SELECT query_id, participant_name, participant_email, registration_id,
+          category, review_status
+   FROM eventassist_db.queries ORDER BY query_id DESC LIMIT 5;
+8. Test missing/invalid email (must reject), and blank registration ID
+   (must accept and save NULL). Review and resolve a test query as before.
+
+What changed:
+- React sends two additional JSON fields; Java validates format and writes them
+  using JDBC prepared statement parameters in the same INSERT as each query.
+- The email format is checked, but email ownership and event registration are
+  NOT verified. The optional registration ID is participant-supplied.
+- The web UI shows contact information in query details and manual review.
+- FAQ text is predefined and no email is sent automatically.
+- The original Swing API still works; its form does not collect the new fields
+  and its Query class is intentionally unchanged. Old rows remain readable.
+- Local-only prototype: use fictional data. Do not publish this unauthenticated
+  API, or include participant details in public screenshots/database dumps.
+- Tests here: compiled Java additions against interface stubs, checked DAO
+  parameter binding with mock JDBC, checked validation and the FAQ wording.
+  MySQL migration, live end-to-end tests and React build require your computer.

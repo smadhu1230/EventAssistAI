@@ -1,0 +1,10 @@
+EventAssist AI - Synthetic dataset for a learning prototype
+All 150 queries are fictional, authored examples, not real participant records.
+Six categories; 25 examples each. Train (105), validation (15), test (30).
+The previous 24 training examples are included in train only.
+No exact normalized duplicates across splits. Related wording is intentional.
+The small synthetic test set is not evidence of real-world performance.
+Use validation only to select a review threshold; freeze that threshold before using test.
+Do not add validation or test examples to training. Keep verified human feedback separate,
+remove personal details, and use only permitted examples when creating a future model version.
+CSV format: category,query; no embedded commas or quoted multiline records.

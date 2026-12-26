@@ -1,0 +1,67 @@
+EventAssist AI - participant and organizer login
+=================================================
+Prerequisite: earlier contact-fields update already installed. Make a backup of
+your project and database. This is a local demo, not a production security audit.
+
+1. Stop Java and Vite (Ctrl+C in each terminal).
+2. In MySQL Workbench, connect as administrator/root and run add_roles.sql ONCE
+   in a fresh SQL tab. It creates app_users and adds owner_user_id,
+   organizer_response, responded_at to queries. Do not drop existing data.
+   Existing queries intentionally have no owner account and remain admin-only.
+   Do not try to match them to a self-claimed email automatically.
+3. Copy AuthService.java, AdminSetup.java, QueryDAO.java and WebServer.java
+   into the main EventAssistAI folder (replace matching files).
+   Merge the included web-frontend folder into the existing web-frontend;
+   replace matching files only. Retain your existing package.json and all
+   other files. Keep the existing FAQService, Query, JsonUtil and classifier.
+4. In PowerShell at EventAssistAI:
+   $env:EVENTASSIST_DB_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Enter database password" -AsSecureString)).Password
+   javac -cp ".;lib/*" *.java
+   java -cp ".;lib/*" AdminSetup
+   Choose your own admin name, email and new strong password (12+ characters).
+   This is NOT your database password. Don't commit or share either password.
+   AdminSetup refuses to overwrite or promote existing accounts.
+   If it says no console, run in a regular Windows PowerShell window and cd to
+   EventAssistAI first. After success run:
+   java -cp ".;lib/*" WebServer
+5. New terminal at EventAssistAI:
+   cd web-frontend
+   npm run typecheck
+   npm run build
+   npm run dev
+   Open http://127.0.0.1:5173/ (the port is fixed). Keep both terminals open.
+6. Create two fictional participant accounts from the login screen. Signup
+   always creates PARTICIPANT, not an admin, and is not email verification.
+   Submit a query from account A and record its generated ID. Sign out.
+   Sign in as B and verify that A's query does not appear in My Queries.
+   Open http://127.0.0.1:5173/api/queries/ID_OF_A while signed in as B:
+   expected 404. Open /api/stats while signed in as B: expected 403.
+7. Sign in with the admin account created by AdminSetup.
+   Open All Queries and the new query's eye/view details button. If needed,
+   complete manual review first. Under Organizer reply, click Use FAQ
+   suggestion, edit it to provide accurate information, then Publish reply.
+   Mark the query resolved. For newly owned queries, publishing a reply is
+   required before resolving. A published reply is stored once (no editing yet).
+8. Sign back in as participant A, open My Queries, Refresh. You should see only
+   A's own queries, the published reply and the updated status.
+9. Sign out and open http://127.0.0.1:5173/api/queries. Expected 401.
+
+Important:
+- Passwords are salted PBKDF2-HMAC-SHA256 hashes, not plaintext; admin role is
+  chosen only by the local setup tool. Sessions use random server-stored
+  tokens in HttpOnly, SameSite=Strict cookies with eight-hour expiry; they
+  are lost when Java stops. Login attempts have a basic local global limit.
+- Java enforces access on every API endpoint. Participant ownership is stored
+  by account ID, never inferred from query ID or claimed email.
+- Replies are visible in the participant portal only; no SMTP email is sent.
+  No automatic replies, email verification, password reset, or public hosting.
+- Older Swing desktop program remains a trusted local database tool, not
+  authenticated web access. Do not distribute it with database credentials.
+- Use fictional participant details. For public deployment a production
+  authentication implementation/review, HTTPS/Secure cookies, email
+  verification, abuse controls, monitoring, privacy safeguards and tests
+  are needed. Never expose ports 3306 or 8080 publicly.
+- Java compilation and local HTTP tests with mocked JDBC passed: anonymous
+  access, participant denial on admin endpoints, SQL owner scoping, logout,
+  request header, password salt/hash, response projection and insert binding.
+  Real MySQL migration, full login/reply workflow and React build not run here.
