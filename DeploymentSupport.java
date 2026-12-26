@@ -9,12 +9,14 @@ import java.util.*;
 /** Hosting settings and static frontend delivery. Local Vite workflow is unchanged. */
 public final class DeploymentSupport {
     private static final boolean HOSTED = "true".equalsIgnoreCase(System.getenv("EVENTASSIST_HOSTED"));
+    private static final boolean PUBLIC_DEMO = HOSTED && "true".equalsIgnoreCase(System.getenv("EVENTASSIST_PUBLIC_DEMO"));
     private static final Path DIST = Path.of("web-frontend", "dist").toAbsolutePath().normalize();
     private static String origin;
     private static byte[] demoCredential;
 
     private DeploymentSupport() {}
     public static boolean hosted() { return HOSTED; }
+    public static boolean publicDemo() { return PUBLIC_DEMO; }
     public static String cookieSecurity() { return HOSTED ? "; Secure" : ""; }
 
     public static void configure() {
@@ -25,10 +27,12 @@ public final class DeploymentSupport {
                 || uri.getRawUserInfo() != null || !uri.getRawPath().isEmpty()
                 || uri.getRawQuery() != null || uri.getRawFragment() != null)
             throw new IllegalStateException("RENDER_EXTERNAL_URL must be an HTTPS origin without a trailing slash.");
-        String password = required("EVENTASSIST_DEMO_PASSWORD");
-        if (password.length() < 20 || password.length() > 128 || !password.matches("[!-~]+"))
-            throw new IllegalStateException("Use a random ASCII demo password of 20–128 characters without spaces.");
-        demoCredential = ("demo:" + password).getBytes(StandardCharsets.UTF_8);
+        if (!PUBLIC_DEMO) {
+            String password = required("EVENTASSIST_DEMO_PASSWORD");
+            if (password.length() < 20 || password.length() > 128 || !password.matches("[!-~]+"))
+                throw new IllegalStateException("Use a random ASCII demo password of 20–128 characters without spaces.");
+            demoCredential = ("demo:" + password).getBytes(StandardCharsets.UTF_8);
+        }
         String url = required("EVENTASSIST_DB_URL");
         if (!url.startsWith("jdbc:mysql://") || !url.contains("sslMode=VERIFY_IDENTITY"))
             throw new IllegalStateException("Hosted database requires a verified TLS JDBC URL.");
@@ -59,13 +63,13 @@ public final class DeploymentSupport {
     public static void protect(HttpContext context) {
         if (!HOSTED) return;
         context.getFilters().add(new Filter() {
-            @Override public String description() { return "Private demonstration access"; }
+            @Override public String description() { return "Hosted security headers and optional demonstration access"; }
             @Override public void doFilter(HttpExchange ex, Chain chain) throws IOException {
                 ex.getResponseHeaders().set("Cache-Control", "no-store");
                 ex.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
                 ex.getResponseHeaders().set("Referrer-Policy", "no-referrer");
                 ex.getResponseHeaders().set("X-Frame-Options", "DENY");
-                if (!authorized(ex.getRequestHeaders().getFirst("Authorization"))) {
+                if (!PUBLIC_DEMO && !authorized(ex.getRequestHeaders().getFirst("Authorization"))) {
                     ex.getResponseHeaders().set("WWW-Authenticate", "Basic realm=\"EventAssist AI demo\", charset=\"UTF-8\"");
                     ex.sendResponseHeaders(401, -1);
                     ex.close();

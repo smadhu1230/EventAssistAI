@@ -66,12 +66,13 @@ public class WebServer {
         } catch (ApiException e) {
             send(ex, e.status, Map.of("message", e.getMessage()));
         } catch (SQLException e) {
-            System.err.println("Database error: " + e.getMessage());
+            System.err.println(DeploymentSupport.publicDemo() ? "Database operation failed." : "Database error: " + e.getMessage());
             send(ex, 503, Map.of("message", "Database unavailable. Check MySQL and the Java terminal."));
         } catch (IllegalArgumentException e) {
             send(ex, 400, Map.of("message", "Invalid input or query ID."));
         } catch (Exception e) {
-            e.printStackTrace();
+            if (DeploymentSupport.publicDemo()) System.err.println("Unexpected API error.");
+            else e.printStackTrace();
             send(ex, 500, Map.of("message", "Unexpected server error."));
         } finally {
             ex.close();
@@ -81,6 +82,10 @@ public class WebServer {
     private static void route(HttpExchange ex) throws Exception {
         String path = ex.getRequestURI().getPath();
         String method = ex.getRequestMethod();
+        if (DeploymentSupport.publicDemo() && !PublicDemoLimits.allowRequest()) {
+            ex.getResponseHeaders().set("Retry-After", "60");
+            throw new ApiException(429, "Demo is busy. Please try again in a minute.");
+        }
         if ("POST".equals(method)) checkRequestOrigin(ex);
 
         if (path.equals("/api/health")) {
@@ -157,8 +162,17 @@ public class WebServer {
             String email = user.email();
             String registrationId = optional(body, "registrationId", 100);
 
-            NaiveBayesClassifier.Prediction prediction = model.predict(description);
-            Query saved = QueryDAO.addQuery(name, event, description, prediction, email, registrationId, user.id());
+            Query saved;
+            if (DeploymentSupport.publicDemo()) {
+                // Serialize count + write on this single-instance demo.
+                synchronized (PublicDemoLimits.WRITE_LOCK) {
+                    if (!PublicDemoLimits.allowQuery(user.id()) || !PublicDemoLimits.queryCapacity(user.id()))
+                        throw new ApiException(429, "Demo query limit reached. Try again later.");
+                    saved = QueryDAO.addQuery(name, event, description, model.predict(description), email, registrationId, user.id());
+                }
+            } else {
+                saved = QueryDAO.addQuery(name, event, description, model.predict(description), email, registrationId, user.id());
+            }
             send(ex, 201, participantView(findQuery(saved.getQueryId(), user.id())));
             return;
         }
@@ -185,7 +199,7 @@ public class WebServer {
                 int version = Integer.parseInt(required(payload, "version", 10));
                 if (version < 1) throw new ApiException(400, "Invalid response version.");
                 if (!EmailNotificationDAO.retry(id, version))
-                    throw new ApiException(409, "Retry unavailable. Check SMTP configuration, recipient permission, status and attempt limit.");
+                    throw new ApiException(409, "Retry unavailable. Check email configuration, recipient permission, status and attempt limit.");
                 send(ex, 200, Map.of("history", ResponseHistoryDAO.list(id)));
                 return;
             }
@@ -344,8 +358,22 @@ public class WebServer {
         Map<String, String> data = body(ex);
         AuthService.User user;
         try {
+            if (DeploymentSupport.publicDemo() && !PublicDemoLimits.allowAccountAttempt(AuthService.email(data.get("email"))))
+                throw new ApiException(429, "Too many account attempts. Try again later.");
             if (path.endsWith("/register")) {
-                user = AuthService.create(data.get("name"), data.get("email"), data.get("password"), "PARTICIPANT");
+                if (DeploymentSupport.publicDemo()) {
+                    // Preserve privately enrolled mail recipients; do not allow a public
+                    // visitor to register an address reserved for email notifications.
+                    if (EmailService.allowed(AuthService.email(data.get("email"))))
+                        throw new ApiException(409, "Unable to create account. Try signing in instead.");
+                    synchronized (PublicDemoLimits.WRITE_LOCK) {
+                        if (!PublicDemoLimits.allowRegistration() || !PublicDemoLimits.registrationCapacity())
+                            throw new ApiException(429, "Demo registration limit reached. Try again later.");
+                        user = AuthService.create(data.get("name"), data.get("email"), data.get("password"), "PARTICIPANT");
+                    }
+                } else {
+                    user = AuthService.create(data.get("name"), data.get("email"), data.get("password"), "PARTICIPANT");
+                }
             } else {
                 user = AuthService.login(data.get("email"), data.get("password"));
                 if (user == null) throw new ApiException(401, "Incorrect email or password.");
