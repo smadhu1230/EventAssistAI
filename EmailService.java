@@ -2,7 +2,7 @@ import jakarta.mail.*;
 import jakarta.mail.internet.*;
 import java.util.*;
 
-/** Sends only to explicitly authorized local-demo recipients. */
+/** Sends only to explicitly authorized demo recipients. */
 public class EmailService {
     public record Result(String status, String message) {}
 
@@ -11,7 +11,9 @@ public class EmailService {
     }
 
     public static boolean configured() {
-        return !DeploymentSupport.hosted() && !env("EVENTASSIST_SMTP_EMAIL").isEmpty()
+        if (env("EVENTASSIST_MAIL_ALLOWED_RECIPIENTS").isEmpty()) return false;
+        if (DeploymentSupport.hosted()) return GmailApiService.configured();
+        return !env("EVENTASSIST_SMTP_EMAIL").isEmpty()
             && !env("EVENTASSIST_SMTP_PASSWORD").isEmpty()
             && !env("EVENTASSIST_MAIL_ALLOWED_RECIPIENTS").isEmpty();
     }
@@ -24,15 +26,15 @@ public class EmailService {
 
     public static String blockedReason(String recipient) {
         if (recipient == null || recipient.isBlank()) return "No linked participant email.";
-        if (DeploymentSupport.hosted()) return "Email delivery is disabled for the hosted demo.";
         if (!configured()) return "Email is not configured.";
-        if (!allowed(recipient)) return "Recipient is not approved for local email testing.";
+        if (!allowed(recipient)) return "Recipient is not approved for email testing.";
         return null;
     }
 
     public static Result send(String recipient, int queryId, int version) {
         String blocked = blockedReason(recipient);
         if (blocked != null) return new Result("Skipped", blocked);
+        if (DeploymentSupport.hosted()) return GmailApiService.send(recipient, queryId, version);
         Properties props = new Properties();
         props.setProperty("mail.smtp.host", "smtp.gmail.com");
         props.setProperty("mail.smtp.port", "587");

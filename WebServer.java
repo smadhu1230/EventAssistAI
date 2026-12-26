@@ -53,8 +53,8 @@ public class WebServer {
             server.createContext("/healthz", DeploymentSupport::health);
             DeploymentSupport.protect(server.createContext("/", DeploymentSupport::frontend));
         }
-        if (!DeploymentSupport.hosted()) EmailWorker.start();
-        else System.out.println("SMTP notifications disabled for hosted demonstration.");
+        if (!DeploymentSupport.hosted() || EmailService.configured()) EmailWorker.start();
+        else System.out.println("Hosted email notifications disabled: Gmail API settings incomplete.");
         server.start();
         System.out.println("AI model trained and MySQL connected.");
         System.out.println(DeploymentSupport.hosted() ? "Hosted EventAssist AI listening on port " + server.getAddress().getPort() : "Java API running at http://127.0.0.1:8080/api/health");
