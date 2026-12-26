@@ -1,0 +1,33 @@
+EVENTASSIST AI – DEPLOYMENT UPDATE
+
+Extract the contents directly into your existing EventAssistAI folder.
+Replace WebServer.java, AuthService.java and EmailService.java when asked.
+Keep DatabaseConnection.java (the cloud-capable version already tested).
+Dockerfile, .dockerignore, DeploymentSupport.java and deployment/pom.xml are new.
+No database changes, frontend redesign, model changes or secret files.
+
+Test locally first with your current TiDB environment variables:
+  javac -cp ".;lib/*" *.java
+  java -cp ".;lib/*" WebServer
+  (in a second terminal) cd web-frontend; npm run dev
+
+Commit only the deployment files and modified DatabaseConnection.java:
+  git add -- Dockerfile .dockerignore DeploymentSupport.java WebServer.java AuthService.java EmailService.java deployment/pom.xml START-HERE-DEPLOY.txt DatabaseConnection.java
+  git diff --cached --stat
+  git commit -m "Prepare protected full-stack demo for Render"
+  git push origin main
+
+Render service:
+- Connect the EventAssistAI GitHub repository (private is fine).
+- Select Web Service, Docker, Free, main branch, root directory blank.
+- Choose a region near the database if available.
+- Set health check path to /healthz (only process health; DB checked before startup).
+- Add EVENTASSIST_DB_URL (your verified TLS JDBC URL), EVENTASSIST_DB_USER (full application user), EVENTASSIST_DB_PASSWORD (application DB password), EVENTASSIST_DEMO_PASSWORD (a separate random 20+ character password, ASCII without spaces).
+- Render provides RENDER_EXTERNAL_URL and PORT; Docker sets EVENTASSIST_HOSTED=true.
+- Do not configure Gmail secrets. SMTP is intentionally disabled on the hosted demo, and new notifications are recorded as Skipped.
+- In TiDB Networking, allow the Render service outbound IP ranges and your own current IP if you still need local access; remove the allow-all rule after adding the needed ranges. Shared regional ranges are not exclusive to your service.
+- The first browser access prompts for Basic Authentication: username demo and your separate demo-access password. Then sign in to the EventAssist AI portal with your cloud admin or participant account. Share the access password privately. Never publish an admin password.
+- Keep the hosted demonstration restricted to fictional data. This is a learning prototype and lacks full production authentication features such as email verification and password recovery. Sessions expire on process restart. Free hosting may sleep.
+- If the Docker build reports a missing Linux Rollup optional package, send the build log; the existing Windows-generated npm lockfile may need a repair.
+
+Verification here: Java deployment files compiled against existing project test classes; hosted access protection, static file delivery, health endpoint, origin policy, Secure-cookie configuration and disabled mail tested with a local test server. Actual Render Docker build and cloud service have not been tested here.

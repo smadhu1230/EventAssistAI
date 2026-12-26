@@ -11,7 +11,7 @@ public class EmailService {
     }
 
     public static boolean configured() {
-        return !env("EVENTASSIST_SMTP_EMAIL").isEmpty()
+        return !DeploymentSupport.hosted() && !env("EVENTASSIST_SMTP_EMAIL").isEmpty()
             && !env("EVENTASSIST_SMTP_PASSWORD").isEmpty()
             && !env("EVENTASSIST_MAIL_ALLOWED_RECIPIENTS").isEmpty();
     }
@@ -24,6 +24,7 @@ public class EmailService {
 
     public static String blockedReason(String recipient) {
         if (recipient == null || recipient.isBlank()) return "No linked participant email.";
+        if (DeploymentSupport.hosted()) return "Email delivery is disabled for the hosted demo.";
         if (!configured()) return "Email is not configured.";
         if (!allowed(recipient)) return "Recipient is not approved for local email testing.";
         return null;

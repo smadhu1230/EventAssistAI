@@ -15,6 +15,7 @@ public class WebServer {
     private static final NaiveBayesClassifier model = new NaiveBayesClassifier();
 
     public static void main(String[] args) throws Exception {
+        DeploymentSupport.configure();
         model.train("dataset/train.csv");
         try (Connection conn = DatabaseConnection.getConnection()) {
             if (conn == null || !conn.isValid(3))
@@ -46,12 +47,17 @@ public class WebServer {
             // Ensure notification migration is applied.
         }
         HttpServer server = HttpServer.create(
-            new InetSocketAddress("127.0.0.1", 8080), 0);
-        server.createContext("/api", WebServer::handle);
-        EmailWorker.start();
+            DeploymentSupport.address(), 0);
+        DeploymentSupport.protect(server.createContext("/api", WebServer::handle));
+        if (DeploymentSupport.hosted()) {
+            server.createContext("/healthz", DeploymentSupport::health);
+            DeploymentSupport.protect(server.createContext("/", DeploymentSupport::frontend));
+        }
+        if (!DeploymentSupport.hosted()) EmailWorker.start();
+        else System.out.println("SMTP notifications disabled for hosted demonstration.");
         server.start();
         System.out.println("AI model trained and MySQL connected.");
-        System.out.println("Java API running at http://127.0.0.1:8080/api/health");
+        System.out.println(DeploymentSupport.hosted() ? "Hosted EventAssist AI listening on port " + server.getAddress().getPort() : "Java API running at http://127.0.0.1:8080/api/health");
     }
 
     private static void handle(HttpExchange ex) throws IOException {
@@ -314,7 +320,7 @@ public class WebServer {
 
     private static void checkRequestOrigin(HttpExchange ex) {
         String origin = ex.getRequestHeaders().getFirst("Origin");
-        if (origin != null && !Set.of("http://127.0.0.1:5173", "http://localhost:5173").contains(origin))
+        if (origin != null && !DeploymentSupport.allowedOrigin(origin))
             throw new ApiException(403, "Request origin not allowed.");
         if (!"1".equals(ex.getRequestHeaders().getFirst("X-EventAssist-Request")))
             throw new ApiException(403, "Missing application request header.");

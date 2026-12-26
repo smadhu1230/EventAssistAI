@@ -114,7 +114,7 @@ public class AuthService {
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         sessions.put(token, new Session(user, now + SESSION_SECONDS * 1000L));
         ex.getResponseHeaders().set("Set-Cookie", "eventassist_session=" + token +
-             "; Path=/api; HttpOnly; SameSite=Strict; Max-Age=" + SESSION_SECONDS);
+             "; Path=/api; HttpOnly; SameSite=Strict; Max-Age=" + SESSION_SECONDS + DeploymentSupport.cookieSecurity());
     }
     private static String token(HttpExchange ex) {
         String cookies = ex.getRequestHeaders().getFirst("Cookie");
@@ -136,6 +136,6 @@ public class AuthService {
     public static void endSession(HttpExchange ex) {
         sessions.remove(token(ex));
         ex.getResponseHeaders().set("Set-Cookie",
-            "eventassist_session=; Path=/api; HttpOnly; SameSite=Strict; Max-Age=0");
+            "eventassist_session=; Path=/api; HttpOnly; SameSite=Strict; Max-Age=0" + DeploymentSupport.cookieSecurity());
     }
 }
