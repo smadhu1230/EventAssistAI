@@ -56,3 +56,5 @@ dataset/real*
 .idea/
 .DS_Store
 Thumbs.db
+web-frontend/.bolt/
+web-frontend/package-lock.backup.json
